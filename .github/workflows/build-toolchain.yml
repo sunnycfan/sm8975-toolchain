@@ -63,11 +63,50 @@ jobs:
           set -euo pipefail
           command -v zip >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y zip; }
           root="$RUNNER_TEMP/tc/src"
+          sel="$RUNNER_TEMP/select"
+          rm -rf "$sel"
           mkdir -p dist
-          (cd "$root/clang" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/clang-r584948c.zip" clang-r584948c)
-          (cd "$root/rust" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/rust-1.91.1.p2.zip" 1.91.1.p2)
-          (cd "$root/clang-tools" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/clang-tools.zip" linux-x86)
-          (cd "$root/build-tools" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/build-tools.zip" linux_musl-x86)
+
+          # 只打包内核构建实际使用的路径，避免把 AOSP 预编译目录中的额外组件带入构建机磁盘。
+          csrc="$root/clang/clang-r584948c"
+          cdst="$sel/clang/clang-r584948c"
+          mkdir -p "$cdst/bin" "$cdst/lib" "$cdst/include"
+          cp -a "$csrc/AndroidVersion.txt" "$cdst/"
+          for name in clang clang++ clang-real clang++-real clang-22 lld ld.lld; do
+            cp -a "$csrc/bin/$name" "$cdst/bin/"
+          done
+          cp -a "$csrc"/bin/llvm-* "$cdst/bin/"
+          cp -a "$csrc"/lib/*.so* "$cdst/lib/"
+          cp -a "$csrc/lib/x86_64-unknown-linux-gnu" "$cdst/lib/"
+          cp -a "$csrc/lib/clang" "$cdst/lib/"
+          cp -a "$csrc/include/c++" "$csrc/include/x86_64-unknown-linux-gnu" "$cdst/include/"
+
+          rsrc="$root/rust/1.91.1.p2"
+          rdst="$sel/rust/1.91.1.p2"
+          mkdir -p "$rdst/bin" "$rdst/lib/rustlib/src/rust"
+          for name in rustc rustdoc rustfmt; do
+            cp -a "$rsrc/bin/$name" "$rdst/bin/"
+          done
+          cp -a "$rsrc"/lib/*.so* "$rdst/lib/"
+          cp -a "$rsrc/lib/rustlib/src/rust/library" "$rdst/lib/rustlib/src/rust/"
+          for dir in x86_64-unknown-linux-gnu aarch64-unknown-none etc; do
+            cp -a "$rsrc/lib/rustlib/$dir" "$rdst/lib/rustlib/"
+          done
+          cp -a "$rsrc/lib64" "$rdst/"
+
+          bsrc="$root/build-tools/linux_musl-x86"
+          bdst="$sel/build-tools/linux_musl-x86"
+          mkdir -p "$bdst/bin" "$bdst/lib64"
+          cp -a "$bsrc/bin/pahole" "$bdst/bin/"
+          cp -a "$bsrc/lib64/libc_musl.so" "$bsrc/lib64/libc++.so" "$bdst/lib64/"
+
+          mkdir -p "$sel/clang-tools"
+          cp -a "$root/clang-tools/linux-x86" "$sel/clang-tools/linux-x86"
+
+          (cd "$sel/clang" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/clang-r584948c.zip" clang-r584948c)
+          (cd "$sel/rust" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/rust-1.91.1.p2.zip" 1.91.1.p2)
+          (cd "$sel/clang-tools" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/clang-tools.zip" linux-x86)
+          (cd "$sel/build-tools" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/build-tools.zip" linux_musl-x86)
           cd dist
           sha256sum clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip | tee SHA256SUMS
           ls -l *.zip
