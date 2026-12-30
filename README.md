@@ -22,6 +22,22 @@
 - `LLVM-Clang22-r584948c`（无修订后缀）是历史标签：其资产曾在同一标签上被精简打包结果覆盖，标签提交（`65dcaf6`）与资产来源提交（`d4f2ad66`）不一致，已废弃并仅保留作历史记录；其 Release 说明已标注废弃，控制仓不再引用。
 - 控制仓 `sunnycfan/oneplus16-kernel-cn` 的 `scripts/toolchain.sh` 固定引用某一修订标签与四个资产摘要；升级工具链必须同时更新该脚本、测试与交接文档，并按维护规则重新验证三条线。
 
+## rev2 摘要清单的三种来源（务必区分，禁止用旧摘要校验新资产）
+
+- **`LLVM-Clang22-r584948c-rev2` 标签所指提交 `67be82c` 的仓库根目录 `SHA256SUMS`**：仍是上一版 rev1 的旧摘要（`d7d02348…` 等），属于当时未同步的历史遗留；**不得**用它校验 rev2 资产。标签已发布，本仓不改写或移动已有标签。
+- **rev2 Release 随附的资产 `SHA256SUMS`**（GitHub asset digest `sha256:2c8a2022329b92fa304c626c1c1abf94babc5130ef13a89f4ecbd0beb29c2cfe`，334 字节）：由 `rev2` 打包 Run 直接生成，与四个资产的 GitHub asset digest 一致，是 rev2 资产的权威清单。
+  - `clang-r584948c.zip` `c2e52aec98a00c38e43b6a82d81fee467514ce33eebfff1b45118c1b1ab54793`
+  - `rust-1.91.1.p2.zip` `ac37831b515b26f02c17a65d6290fca08fab18f078bc3624520ac125564b05f8`
+  - `clang-tools.zip` `63a4e60bbd72c6cc92833513a12ddfc5781a5bc0f7988b4b8053077383366bf8`
+  - `build-tools.zip` `1e3b479bb9a1afa1e270255495029ba0dc4c58f222ebe869c1c88049d4dbf15b`
+- **提交 `0cfa06c`（main 最新）的仓库根目录 `SHA256SUMS`**：已更正为上述 rev2 正确摘要，并注明旧标签已废弃；查看或校验时应使用 main 分支的这份 `SHA256SUMS` 或 Release 资产 `SHA256SUMS`，不要从 `rev2` 标签树里取根目录 `SHA256SUMS`。
+
+## 平台不可变性与覆盖保护的区别
+
+- 工作流层的保护：`build-toolchain.yml` 在下载 AOSP 之前就拒绝已存在的标签或 Release，并移除所有 `--clobber` 路径；这是**流程门禁**，不是平台强制。
+- 平台层状态：GitHub REST API 对当前 Release 返回 `immutable=false`（本仓库未启用 Release 不可变功能）。也就是说，拥有写权限的仓库维护者仍可在平台层删除或改动标签/Release；本次没有修改仓库安全设置、没有修改或移动任何已发布标签。
+- 第三方复核时应以 **Release 资产的实际 digest** 与 `scripts/toolchain.sh` 中固定的摘要比对，而不是假设平台层不可变。
+
 ## 用途
 
 仅供 `sunnycfan/oneplus16-kernel-cn`（一加 16 国行内核 6.18.21 构建线）使用。控制仓 `scripts/toolchain.sh` 下载上述资产、校验 SHA-256 后，仍会校验版本串、ARM64 试编译、bindgen/libclang 与 pahole 可用性，才把工具目录发布到后续构建步骤。
