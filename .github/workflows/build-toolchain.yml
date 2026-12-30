@@ -1,0 +1,98 @@
+name: 发布预编译工具链资产
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  TAG: LLVM-Clang22-r584948c
+  TITLE: Android 官方 Clang r584948c + Rust 1.91.1.p2 + clang-tools + build-tools
+  CLANG_PROJECT: platform/prebuilts/clang/host/linux-x86
+  CLANG_SHA: 4a7d0a5e443c27d8f68fbd46abfab464e1355a69
+  RUST_PROJECT: platform/prebuilts/rust-toolchain/linux-x86
+  RUST_SHA: bd37566402c8fca6bededdd4932cd33cc4baa3ab
+  TOOLS_PROJECT: platform/prebuilts/clang-tools
+  TOOLS_SHA: 4155cb466dcd9b53c6f873829c53aa6f905449dd
+  BUILDTOOLS_PROJECT: kernel/prebuilts/build-tools
+  BUILDTOOLS_SHA: 78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: 取回锁定提交的 AOSP 预编译目录
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          root="$RUNNER_TEMP/tc"
+          mkdir -p "$root/src"
+          checkout() {
+            local name=$1 project=$2 pin=$3 path=$4 dest="$root/src/$1"
+            git init -q "$dest"
+            git -C "$dest" remote add origin "https://android.googlesource.com/$project"
+            git -C "$dest" config http.lowSpeedLimit 1024
+            git -C "$dest" config http.lowSpeedTime 120
+            git -C "$dest" fetch --depth=1 --filter=blob:none --no-tags origin "$pin"
+            [[ $(git -C "$dest" rev-parse --verify 'FETCH_HEAD^{commit}') == "$pin" ]]
+            git -C "$dest" sparse-checkout set --no-cone "$path"
+            git -C "$dest" checkout -q --force --detach "$pin"
+            [[ $(git -C "$dest" rev-parse --verify HEAD) == "$pin" ]]
+            printf '%s: %s (%s)\n' "$name" "$pin" "$path"
+          }
+          checkout clang "$CLANG_PROJECT" "$CLANG_SHA" /clang-r584948c/
+          checkout rust "$RUST_PROJECT" "$RUST_SHA" /1.91.1.p2/
+          checkout clang-tools "$TOOLS_PROJECT" "$TOOLS_SHA" /linux-x86/
+          checkout build-tools "$BUILDTOOLS_PROJECT" "$BUILDTOOLS_SHA" /linux_musl-x86/
+          test -x "$root/src/clang/clang-r584948c/bin/clang"
+          test -x "$root/src/rust/1.91.1.p2/bin/rustc"
+          test -x "$root/src/clang-tools/linux-x86/bin/bindgen"
+          test -x "$root/src/build-tools/linux_musl-x86/bin/pahole"
+          "$root/src/clang/clang-r584948c/bin/clang" --version
+          "$root/src/rust/1.91.1.p2/bin/rustc" --version
+          "$root/src/clang-tools/linux-x86/bin/bindgen" --version
+          "$root/src/build-tools/linux_musl-x86/lib64/libc_musl.so" --library-path \
+            "$root/src/build-tools/linux_musl-x86/lib64" \
+            "$root/src/build-tools/linux_musl-x86/bin/pahole" --version
+
+      - name: 打包为固定压缩包
+        run: |
+          set -euo pipefail
+          command -v zip >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y zip; }
+          root="$RUNNER_TEMP/tc/src"
+          mkdir -p dist
+          (cd "$root/clang" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/clang-r584948c.zip" clang-r584948c)
+          (cd "$root/rust" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/rust-1.91.1.p2.zip" 1.91.1.p2)
+          (cd "$root/clang-tools" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/clang-tools.zip" linux-x86)
+          (cd "$root/build-tools" && zip -q -r -6 "$GITHUB_WORKSPACE/dist/build-tools.zip" linux_musl-x86)
+          cd dist
+          sha256sum clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip | tee SHA256SUMS
+          ls -l *.zip
+
+      - name: 创建或更新 Release 并上传资产
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS --clobber
+          else
+            cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Android 官方 AOSP 预编译工具链固定压缩包，供 sunnycfan/oneplus16-kernel-cn 一加 16（PYB110，SM8975，内核 6.18.21）构建线使用。
+
+          - clang-r584948c.zip：platform/prebuilts/clang/host/linux-x86 提交 4a7d0a5e443c27d8f68fbd46abfab464e1355a69 的 clang-r584948c（Clang 22.0.1，based on r584948c）
+          - rust-1.91.1.p2.zip：platform/prebuilts/rust-toolchain/linux-x86 提交 bd37566402c8fca6bededdd4932cd33cc4baa3ab 的 1.91.1.p2
+          - clang-tools.zip：platform/prebuilts/clang-tools 提交 4155cb466dcd9b53c6f873829c53aa6f905449dd 的 linux-x86
+          - build-tools.zip：kernel/prebuilts/build-tools 提交 78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4 的 linux_musl-x86（pahole v1.27 与 musl 运行时）
+          - SHA256SUMS：压缩包 SHA-256 清单
+
+          许可：LLVM / Apache-2.0（含 LLVM Exceptions）。
+          NOTES
+            gh release create "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS \
+              --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release view "$TAG" --json tagName,assets \
+            --jq '{tag:.tagName,assets:[.assets[]|{name,size,digest}]}'
