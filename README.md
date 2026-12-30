@@ -4,14 +4,23 @@
 
 本仓只托管 Android 官方 AOSP 预编译工具链的固定压缩包，不重写编译器源码；压缩包按上游仓库的固定提交取出并打包，供 `sunnycfan/oneplus16-kernel-cn` 三条构建线在构建时按 SHA-256 校验后使用，避免每次构建都从 `android.googlesource.com` 拉取。
 
-## 资产来源（Release `LLVM-Clang22-r584948c`）
+## 当前修订：Release `LLVM-Clang22-r584948c-rev2`
 
-- `clang-r584948c.zip` — `platform/prebuilts/clang/host/linux-x86` 提交 `4a7d0a5e443c27d8f68fbd46abfab464e1355a69` 的 `clang-r584948c`（Android 官方 Clang 22.0.1，`based on r584948c`），只包含内核构建所需的 `bin`（clang/clang++/lld/ld.lld/llvm-*）、`lib`（`.so`、`x86_64-unknown-linux-gnu`、`clang` 资源目录）与 `include/c++`、`include/x86_64-unknown-linux-gnu`
-- `rust-1.91.1.p2.zip` — `platform/prebuilts/rust-toolchain/linux-x86` 提交 `bd37566402c8fca6bededdd4932cd33cc4baa3ab` 的 `1.91.1.p2`，只包含 `bin`（rustc/rustdoc/rustfmt）、`lib/*.so*`、`lib64`、`lib/rustlib` 的 `src/rust/library`、`x86_64-unknown-linux-gnu`、`aarch64-unknown-none`、`etc`
-- `clang-tools.zip` — `platform/prebuilts/clang-tools` 提交 `4155cb466dcd9b53c6f873829c53aa6f905449dd` 的 `linux-x86` 目录（提供 `bindgen`）
-- `build-tools.zip` — `kernel/prebuilts/build-tools` 提交 `78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4` 的 `linux_musl-x86/bin/pahole` 与 `linux_musl-x86/lib64/{libc_musl.so,libc++.so}`（pahole v1.27 及其 musl 运行时）
+由本仓工作流 `.github/workflows/build-toolchain.yml` 在提交 `67be82cc1f5a7d73c16cf092c0b0438c8cee0802`（GitHub Actions Run `52823087946`，`ubuntu-24.04` x86_64 runner）从锁定 AOSP 提交重新打包生成；标签指向该构建提交，Release 说明记录构建提交、Run URL 与 AOSP 来源提交。
 
-压缩包由本仓工作流 `.github/workflows/build-toolchain.yml` 在 GitHub Actions 的 `ubuntu-24.04` x86_64 runner 上生成；每个资产的实际 SHA-256 记录在 Release 资产 `SHA256SUMS` 与仓库根目录 `SHA256SUMS` 中，使用方必须按固定摘要校验，概不使用浮动分支内容。
+- `clang-r584948c.zip` — `platform/prebuilts/clang/host/linux-x86` 提交 `4a7d0a5e443c27d8f68fbd46abfab464e1355a69` 的 `clang-r584948c`（Android 官方 Clang 22.0.1，`based on r584948c`），只包含内核构建所需的 `bin`（clang/clang++/lld/ld.lld/llvm-*）、`lib`（`.so`、`x86_64-unknown-linux-gnu`、`clang` 资源目录）与 `include/c++`、`include/x86_64-unknown-linux-gnu`；SHA-256 `c2e52aec98a00c38e43b6a82d81fee467514ce33eebfff1b45118c1b1ab54793`（647,377,041 字节）
+- `rust-1.91.1.p2.zip` — `platform/prebuilts/rust-toolchain/linux-x86` 提交 `bd37566402c8fca6bededdd4932cd33cc4baa3ab` 的 `1.91.1.p2`，只包含 `bin`（rustc/rustdoc/rustfmt）、`lib/*.so*`、`lib64`、`lib/rustlib` 的 `src/rust/library`、`x86_64-unknown-linux-gnu`、`aarch64-unknown-none`、`etc`；SHA-256 `ac37831b515b26f02c17a65d6290fca08fab18f078bc3624520ac125564b05f8`（151,062,833 字节）
+- `clang-tools.zip` — `platform/prebuilts/clang-tools` 提交 `4155cb466dcd9b53c6f873829c53aa6f905449dd` 的 `linux-x86` 目录（提供 `bindgen`）；SHA-256 `63a4e60bbd72c6cc92833513a12ddfc5781a5bc0f7988b4b8053077383366bf8`（160,388,633 字节）
+- `build-tools.zip` — `kernel/prebuilts/build-tools` 提交 `78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4` 的 `linux_musl-x86/bin/pahole` 与 `linux_musl-x86/lib64/{libc_musl.so,libc++.so}`（pahole v1.27 及其 musl 运行时）；SHA-256 `1e3b479bb9a1afa1e270255495029ba0dc4c58f222ebe869c1c88049d4dbf15b`（5,293,465 字节）
+
+每个资产的实际 SHA-256 同时记录在 Release 资产 `SHA256SUMS` 与仓库根目录 `SHA256SUMS` 中，使用方必须按固定摘要校验，概不使用浮动分支内容或“最新”标签。
+
+## 修订与不覆盖规则
+
+- 所有正式发布使用 `LLVM-Clang22-r584948c-rev<N>` 形式的修订标签，标签指向实际执行打包的工作流提交；`workflow_dispatch` 必须提供正整数 `revision`。
+- 工作流在开始取回 AOSP 目录之前先检查标签与 Release 是否已存在，存在即失败；创建 Release 时先建草稿，逐个核对资产数量与 SHA-256 摘要后再公开，**不存在任何 `--clobber`/覆盖已发布资产的路径**。重新打包必须使用新的修订号。
+- `LLVM-Clang22-r584948c`（无修订后缀）是历史标签：其资产曾在同一标签上被精简打包结果覆盖，标签提交（`65dcaf6`）与资产来源提交（`d4f2ad66`）不一致，已废弃并仅保留作历史记录；其 Release 说明已标注废弃，控制仓不再引用。
+- 控制仓 `sunnycfan/oneplus16-kernel-cn` 的 `scripts/toolchain.sh` 固定引用某一修订标签与四个资产摘要；升级工具链必须同时更新该脚本、测试与交接文档，并按维护规则重新验证三条线。
 
 ## 用途
 

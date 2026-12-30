@@ -1,5 +1,7 @@
-# Release LLVM-Clang22-r584948c 资产摘要（压缩包均在 Release 中，摘要与 GitHub asset digest 一致）
-d7d0234858c5c61306f98d0b530d616f87b49e9459301749aa16f5163fede4d3  clang-r584948c.zip
-a585c7ced6c5b23e0f07fe2c010012e0f2e955f9abfa5c0ddcff072ff474d626  rust-1.91.1.p2.zip
-c90daaba3d5087d194771e8b49c5dd3eac6d4fe2708188f89a4740e8e4f4e99d  clang-tools.zip
-31b106532dce381cf0be15582ef503c927bc0a22852df14712570d29e754a328  build-tools.zip
+# Release LLVM-Clang22-r584948c-rev2 资产摘要
+# 由提交 67be82cc1f5a7d73c16cf092c0b0438c8cee0802 的 Run 52823087946 打包；标签指向该提交；摘要与 GitHub asset digest 一致
+# 旧标签 LLVM-Clang22-r584948c 已废弃（资产曾被覆盖，仅作历史保留），不得再引用
+c2e52aec98a00c38e43b6a82d81fee467514ce33eebfff1b45118c1b1ab54793  clang-r584948c.zip
+ac37831b515b26f02c17a65d6290fca08fab18f078bc3624520ac125564b05f8  rust-1.91.1.p2.zip
+63a4e60bbd72c6cc92833513a12ddfc5781a5bc0f7988b4b8053077383366bf8  clang-tools.zip
+1e3b479bb9a1afa1e270255495029ba0dc4c58f222ebe869c1c88049d4dbf15b  build-tools.zip
