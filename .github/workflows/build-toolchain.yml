@@ -7,6 +7,7 @@ permissions:
   contents: write
 
 env:
+  GH_REPO: ${{ github.repository }}
   TAG: LLVM-Clang22-r584948c
   TITLE: Android 官方 Clang r584948c + Rust 1.91.1.p2 + clang-tools + build-tools
   CLANG_PROJECT: platform/prebuilts/clang/host/linux-x86
