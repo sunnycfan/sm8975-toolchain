@@ -1,0 +1,5 @@
+# Release LLVM-Clang22-r584948c 资产摘要（压缩包均在 Release 中，摘要与 GitHub asset digest 一致）
+48215d0b61255dbf16c640979d23f32741382a6f6bd066f0f80be01cfa01f5ca  clang-r584948c.zip
+f7411786636bc1b9007a92d7806c646cc2153fda4b954a76cc2d86a872b2c62c  rust-1.91.1.p2.zip
+5e8511d1845e0592cd79a01d3997a8fee597ba95620beb444261d8fe996dd6e0  clang-tools.zip
+a27643f8aed3caac4453a65f87085e8e2e4d3a9b15071dc6ec04eadc9efa3fd2  build-tools.zip
