@@ -2,13 +2,19 @@ name: 发布预编译工具链资产
 
 on:
   workflow_dispatch:
+    inputs:
+      revision:
+        description: '修订号（纯数字，例如 2，生成 Release 标签 LLVM-Clang22-r584948c-rev2；已存在的标签或 Release 一律拒绝，禁止覆盖已发布资产）'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 env:
   GH_REPO: ${{ github.repository }}
-  TAG: LLVM-Clang22-r584948c
+  BASE_TAG: LLVM-Clang22-r584948c
+  REVISION: ${{ inputs.revision }}
   TITLE: Android 官方 Clang r584948c + Rust 1.91.1.p2 + clang-tools + build-tools
   CLANG_PROJECT: platform/prebuilts/clang/host/linux-x86
   CLANG_SHA: 4a7d0a5e443c27d8f68fbd46abfab464e1355a69
@@ -24,6 +30,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
+      - name: 检查修订号并拒绝覆盖已发布标签或资产
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $REVISION =~ ^[1-9][0-9]*$ ]] || { echo '::error::revision 必须是正整数'; exit 1; }
+          tag="$BASE_TAG-rev$REVISION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag 已存在，禁止覆盖已发布资产；请使用新的修订号"
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::标签 $tag 已存在；请使用新的修订号"
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "本次将创建全新 Release：$tag（提交 $GITHUB_SHA，Run $GITHUB_RUN_ID）"
+
       - name: 取回锁定提交的 AOSP 预编译目录
         run: |
           set -euo pipefail
@@ -111,28 +135,41 @@ jobs:
           sha256sum clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip | tee SHA256SUMS
           ls -l *.zip
 
-      - name: 创建或更新 Release 并上传资产
+      - name: 创建全新修订 Release，校验资产后公开
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd dist
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS --clobber
-          else
-            cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          Android 官方 AOSP 预编译工具链固定压缩包，供 sunnycfan/oneplus16-kernel-cn 一加 16（PYB110，SM8975，内核 6.18.21）构建线使用。
+            echo "::error::Release $TAG 已存在，禁止覆盖已发布资产"
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          一加 16（PYB110，SM8975，内核 6.18.21）构建线使用的 Android 官方 AOSP 预编译工具链固定压缩包。
 
-          - clang-r584948c.zip：platform/prebuilts/clang/host/linux-x86 提交 4a7d0a5e443c27d8f68fbd46abfab464e1355a69 的 clang-r584948c（Clang 22.0.1，based on r584948c）
-          - rust-1.91.1.p2.zip：platform/prebuilts/rust-toolchain/linux-x86 提交 bd37566402c8fca6bededdd4932cd33cc4baa3ab 的 1.91.1.p2
-          - clang-tools.zip：platform/prebuilts/clang-tools 提交 4155cb466dcd9b53c6f873829c53aa6f905449dd 的 linux-x86
-          - build-tools.zip：kernel/prebuilts/build-tools 提交 78af2daf5d9d36fc6e1ddb28ee0d7b6516709eb4 的 linux_musl-x86（pahole v1.27 与 musl 运行时）
-          - SHA256SUMS：压缩包 SHA-256 清单
+          - 修订版本：\`$TAG\`
+          - 构建提交：\`$GITHUB_SHA\`
+          - 工作流运行：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          - 打包范围：仅内核构建实际使用的路径（与 \`scripts/toolchain.sh\` 校验范围一致），压缩包条目以本 Run 产出为准。
+          - AOSP 来源提交（固定）：
+            - clang-r584948c：\`$CLANG_PROJECT\` @ \`$CLANG_SHA\`（Clang 22.0.1，based on r584948c）
+            - rust-1.91.1.p2：\`$RUST_PROJECT\` @ \`$RUST_SHA\`
+            - clang-tools：\`$TOOLS_PROJECT\` @ \`$TOOLS_SHA\`
+            - build-tools：\`$BUILDTOOLS_PROJECT\` @ \`$BUILDTOOLS_SHA\`（pahole v1.27 与 musl 运行时）
+          - 资产 SHA-256 见本 Release 的 \`SHA256SUMS\`；本标签与资产不再原地覆盖，任何重新打包都必须使用新的修订号。
 
           许可：LLVM / Apache-2.0（含 LLVM Exceptions）。
           NOTES
-            gh release create "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS \
-              --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
+          gh release create "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS \
+            --draft --target "$GITHUB_SHA" --title "$TITLE（$TAG）" --notes-file "$RUNNER_TEMP/notes.md"
+          count=$(gh release view "$TAG" --json assets --jq '.assets | length')
+          [[ $count == 5 ]] || { echo "::error::Release 资产数量异常：$count"; exit 1; }
+          while read -r sha name; do
+            actual=$(gh release view "$TAG" --json assets \
+              --jq ".assets[] | select(.name == \"$name\") | .digest")
+            [[ $actual == "sha256:$sha" ]] || { echo "::error::资产摘要不符：$name（期望 sha256:$sha，实际 $actual）"; exit 1; }
+          done < SHA256SUMS
+          gh release edit "$TAG" --draft=false
           gh release view "$TAG" --json tagName,assets \
             --jq '{tag:.tagName,assets:[.assets[]|{name,size,digest}]}'
