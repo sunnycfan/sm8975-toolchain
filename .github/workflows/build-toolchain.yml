@@ -15,11 +15,11 @@ env:
   GH_REPO: ${{ github.repository }}
   BASE_TAG: LLVM-Clang22-r584948c
   REVISION: ${{ inputs.revision }}
-  TITLE: Android 官方 Clang r584948c + Rust 1.91.1.p2 + clang-tools + build-tools
+  TITLE: Android 官方 Clang r584948c + Rust 1.91.1.p3 + clang-tools + build-tools
   CLANG_PROJECT: platform/prebuilts/clang/host/linux-x86
   CLANG_SHA: 4a7d0a5e443c27d8f68fbd46abfab464e1355a69
   RUST_PROJECT: platform/prebuilts/rust-toolchain/linux-x86
-  RUST_SHA: bd37566402c8fca6bededdd4932cd33cc4baa3ab
+  RUST_SHA: a04f70c5179f23eff11c58cb480acee4afb1334b
   TOOLS_PROJECT: platform/prebuilts/clang-tools
   TOOLS_SHA: 4155cb466dcd9b53c6f873829c53aa6f905449dd
   BUILDTOOLS_PROJECT: kernel/prebuilts/build-tools
@@ -68,15 +68,15 @@ jobs:
             printf '%s: %s (%s)\n' "$name" "$pin" "$path"
           }
           checkout clang "$CLANG_PROJECT" "$CLANG_SHA" /clang-r584948c/
-          checkout rust "$RUST_PROJECT" "$RUST_SHA" /1.91.1.p2/
+          checkout rust "$RUST_PROJECT" "$RUST_SHA" /1.91.1.p3/
           checkout clang-tools "$TOOLS_PROJECT" "$TOOLS_SHA" /linux-x86/
           checkout build-tools "$BUILDTOOLS_PROJECT" "$BUILDTOOLS_SHA" /linux_musl-x86/
           test -x "$root/src/clang/clang-r584948c/bin/clang"
-          test -x "$root/src/rust/1.91.1.p2/bin/rustc"
+          test -x "$root/src/rust/1.91.1.p3/bin/rustc"
           test -x "$root/src/clang-tools/linux-x86/bin/bindgen"
           test -x "$root/src/build-tools/linux_musl-x86/bin/pahole"
           "$root/src/clang/clang-r584948c/bin/clang" --version
-          "$root/src/rust/1.91.1.p2/bin/rustc" --version
+          "$root/src/rust/1.91.1.p3/bin/rustc" --version
           "$root/src/clang-tools/linux-x86/bin/bindgen" --version
           "$root/src/build-tools/linux_musl-x86/lib64/libc_musl.so" --library-path \
             "$root/src/build-tools/linux_musl-x86/lib64" \
@@ -105,8 +105,8 @@ jobs:
           cp -a "$csrc/lib/clang" "$cdst/lib/"
           cp -a "$csrc/include/c++" "$csrc/include/x86_64-unknown-linux-gnu" "$cdst/include/"
 
-          rsrc="$root/rust/1.91.1.p2"
-          rdst="$sel/rust/1.91.1.p2"
+          rsrc="$root/rust/1.91.1.p3"
+          rdst="$sel/rust/1.91.1.p3"
           mkdir -p "$rdst/bin" "$rdst/lib/rustlib/src/rust"
           for name in rustc rustdoc rustfmt; do
             cp -a "$rsrc/bin/$name" "$rdst/bin/"
@@ -128,11 +128,11 @@ jobs:
           cp -a "$root/clang-tools/linux-x86" "$sel/clang-tools/linux-x86"
 
           (cd "$sel/clang" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/clang-r584948c.zip" clang-r584948c)
-          (cd "$sel/rust" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/rust-1.91.1.p2.zip" 1.91.1.p2)
+          (cd "$sel/rust" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/rust-1.91.1.p3.zip" 1.91.1.p3)
           (cd "$sel/clang-tools" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/clang-tools.zip" linux-x86)
           (cd "$sel/build-tools" && zip -q -r -6 -y "$GITHUB_WORKSPACE/dist/build-tools.zip" linux_musl-x86)
           cd dist
-          sha256sum clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip | tee SHA256SUMS
+          sha256sum clang-r584948c.zip rust-1.91.1.p3.zip clang-tools.zip build-tools.zip | tee SHA256SUMS
           ls -l *.zip
 
       - name: 创建全新修订 Release，校验资产后公开
@@ -154,14 +154,14 @@ jobs:
           - 打包范围：仅内核构建实际使用的路径（与 \`scripts/toolchain.sh\` 校验范围一致），压缩包条目以本 Run 产出为准。
           - AOSP 来源提交（固定）：
             - clang-r584948c：\`$CLANG_PROJECT\` @ \`$CLANG_SHA\`（Clang 22.0.1，based on r584948c）
-            - rust-1.91.1.p2：\`$RUST_PROJECT\` @ \`$RUST_SHA\`
+            - rust-1.91.1.p3：\`$RUST_PROJECT\` @ \`$RUST_SHA\`
             - clang-tools：\`$TOOLS_PROJECT\` @ \`$TOOLS_SHA\`
             - build-tools：\`$BUILDTOOLS_PROJECT\` @ \`$BUILDTOOLS_SHA\`（pahole v1.27 与 musl 运行时）
           - 资产 SHA-256 见本 Release 的 \`SHA256SUMS\`；本标签与资产不再原地覆盖，任何重新打包都必须使用新的修订号。
 
           许可：LLVM / Apache-2.0（含 LLVM Exceptions）。
           NOTES
-          gh release create "$TAG" clang-r584948c.zip rust-1.91.1.p2.zip clang-tools.zip build-tools.zip SHA256SUMS \
+          gh release create "$TAG" clang-r584948c.zip rust-1.91.1.p3.zip clang-tools.zip build-tools.zip SHA256SUMS \
             --draft --target "$GITHUB_SHA" --title "$TITLE（$TAG）" --notes-file "$RUNNER_TEMP/notes.md"
           count=$(gh release view "$TAG" --json assets --jq '.assets | length')
           [[ $count == 5 ]] || { echo "::error::Release 资产数量异常：$count"; exit 1; }
